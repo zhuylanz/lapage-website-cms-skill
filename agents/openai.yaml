@@ -1,0 +1,4 @@
+interface:
+  display_name: "lapage-website-cms"
+  short_description: "Manage a LaPage Website CMS site with its site token"
+  default_prompt: "Use $lapage-website-cms to read or draft content on a LaPage Website CMS site with its site token, and publish only when asked."
