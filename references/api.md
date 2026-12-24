@@ -59,10 +59,11 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 
 ## Posts
 
-Post: `{id,postType,heroImageId,galleryIds,metadata,categoryIds,tagIds,authorIds,order,locales:{<loc>:{title,slug,path,excerpt,fields,metadata,blocks,seo,status,hasSharedChanges,draftRev,publishAt,unpublishAt,publishedAt,render,...}}}`. `status`: `draft|scheduled|published`. Block: `{id,type,data}` (unique ids, e.g. `b1`).
+Post: `{id,postType,heroImageId,galleryIds,freeform,categoryIds,tagIds,authorIds,order,locales:{<loc>:{title,slug,path,excerpt,fields,freeform,blocks,seo,status,hasSharedChanges,draftRev,publishAt,unpublishAt,publishedAt,render,...}}}`. `status`: `draft|scheduled|published`. Block: `{id,type,data}` (unique ids, e.g. `b1`).
 
 - **Hero image** (`heroImageId`, asset id or `null`) and **gallery** (`galleryIds`, asset ids in display order, at most 200) are shared by every locale; alt text is per locale on the media file. They are independent: a gallery may hold the hero too, so change only the one you were asked to.
 - **`fields`:** send only the keys you change; `null` clears one. A field with `localized: true` has a value per locale; any other is shared by all. Every type also has `subtitle` (localized) and `featured` (shared).
+- **`freeform`:** JSON no field declares, for the website's code (e.g. `{"pageStyle":"wide"}`), any JSON values, at most 64 KB. In the `PUT`, `freeform` is this locale's and `sharedFreeform` every locale's; the site sees both merged, the locale's keys winning. Each replaces its whole object. A key a field declares is 422 `declared_field`: use `fields`. It is drafted and published with the post. `metadata` in answers is the old name for both together: ignore it.
 - **`hasSharedChanges`:** a shared part differs from the live site. Publishing any locale puts shared parts live in all published locales.
 
 | Call | Notes |
@@ -70,7 +71,7 @@ Post: `{id,postType,heroImageId,galleryIds,metadata,categoryIds,tagIds,authorIds
 | `GET $SITE/posts?postType=&locale=&status=draft\|scheduled\|published\|review&q=&categoryId=&tagId=&authorId=&cursor=&limit=` | `{items,nextCursor}` |
 | `GET $SITE/posts/counts`, `GET $SITE/posts/{id}` | |
 | `POST $SITE/posts` `{"postType","locale","title","slug":""}` | 201, new draft |
-| `PUT $SITE/posts/{id}/locales/{loc}` `{draftRev,title,slug,excerpt,heroImageId,galleryIds,fields,blocks,seo:{title,description,imageId,canonical,noindex},copyFrom,publishAt}` | Save a draft; left-out keys keep their value; `blocks`/`seo` replace whole. Translate = this call on another locale (`copyFrom` starts from a locale). |
+| `PUT $SITE/posts/{id}/locales/{loc}` `{draftRev,title,slug,excerpt,heroImageId,galleryIds,fields,freeform,sharedFreeform,blocks,seo:{title,description,imageId,canonical,noindex},copyFrom,publishAt}` | Save a draft; left-out keys keep their value; `blocks`/`seo` replace whole. Translate = this call on another locale (`copyFrom` starts from a locale). |
 | `PATCH $SITE/posts/{id}` `{categoryIds,tagIds,authorIds,order}` | Shared parts |
 | `POST .../locales/{loc}/submit` | Ask for review |
 | `POST .../locales/{loc}/schedule` `{"publishAt":"RFC3339","unpublishAt":null}` | Goes live later |
@@ -86,8 +87,8 @@ Post: `{id,postType,heroImageId,galleryIds,metadata,categoryIds,tagIds,authorIds
 
 ## Terms and authors
 
-- `GET|POST $SITE/terms` (`?kind=category|tag&postType=`), `GET|PATCH|DELETE $SITE/terms/{id}`. Create: `{"kind","postType","parentId","locales":{"vi":{"name","slug","description"}}}`.
-- `GET|POST $SITE/authors`, `GET|PATCH|DELETE $SITE/authors/{id}`. Create: `{"avatarId","locales":{"vi":{"name","slug","title","bio"}}}`. Terms and authors delete at once.
+- `GET|POST $SITE/terms` (`?kind=category|tag&postType=`), `GET|PATCH|DELETE $SITE/terms/{id}`. Create: `{"kind","postType","parentId","order","freeform","locales":{"vi":{"name","slug","description","freeform"}}}`. `order` (categories only) sets their place in lists.
+- `GET|POST $SITE/authors`, `GET|PATCH|DELETE $SITE/authors/{id}`. Create: `{"avatarId","freeform","locales":{"vi":{"name","slug","title","bio","freeform"}}}`. Terms and authors delete at once.
 
 ## Site data (menus, redirects, page copy)
 
