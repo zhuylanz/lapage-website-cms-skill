@@ -23,7 +23,9 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 | --- | --- |
 | 400 `credentials_mixed`, `site_archived`, `website_url_missing`, `unpublish_before_publish`, or `fields` | Bad request; read `fields`. |
 | 401 `site_token_invalid` / `site_token_required` | Bad or missing token. Do not retry. |
-| 403 `site_token_forbidden` | People-only route or field (`status`, `websiteUrl`, `leadEmail`). |
+| 403 `site_token_forbidden` | People-only route or field (`status`, `leadEmail`). |
+| 403 `website_url_from_code` | Nobody sets the address here: the website's code announces it. |
+| 422 `validation_failed` | The message names each wrong part, for example `fields.year`. |
 | 403 `locales_from_code` | Locale change refused. |
 | 403 `embed_block_admin_only` | The `embed` block is admin only. |
 | 404 `site_not_found`, `not_found`, `post_not_found`, `post_locale_not_found`, `file_not_found`, `term_not_found`, `author_not_found`, `revision_not_found` | Missing, or another site. |
@@ -36,12 +38,12 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 
 ## Not allowed (403 `site_token_forbidden`, or 404 in another workspace)
 
-`/v1/me`, `/v1/workspaces`, workspace `session`, `audit`, site list/create, `POST $SITE/token` (rotate), `PATCH $SITE {"status"}` (archive), `PATCH $SITE {"websiteUrl"}` (the CMS sends the token there), `PATCH $SITE {"leadEmail"}`, `product-channel`, `products...` screens (product reads are the picker only), `$SITE/trash/...` (list, restore, delete forever). Locales: only the website's code sets them (403 `locales_from_code`).
+`/v1/me`, `/v1/workspaces`, workspace `session`, `audit`, site list/create, `POST $SITE/token` (rotate), `PATCH $SITE {"status"}` (archive), `PATCH $SITE {"leadEmail"}`, `product-channel`, `products...` screens (product reads are the picker only), `$SITE/trash/...` (list, restore, delete forever). Locales: only the website's code sets them (403 `locales_from_code`).
 
 ## Settings
 
 - `GET $SITE`: `{id,name,websiteUrl,leadEmail (always "" for the token),defaultLocale,locales,fallback,timezone,status,revalidate,hiddenLocales,manifest,tokenChange}`. `?for=editor` pulls the website's config first.
-- `PATCH $SITE` `{"name","timezone"}` only (`status`, `websiteUrl`, `leadEmail`: 403 `site_token_forbidden`; locale fields: 403 `locales_from_code`).
+- `PATCH $SITE` `{"name","timezone"}` only (`status`, `leadEmail`: 403 `site_token_forbidden`; `websiteUrl`: 403 `website_url_from_code`; locale fields: 403 `locales_from_code`).
 - `GET $SITE/token`: token details, never the secret.
 - `POST $SITE/manifest/reload`: `{outcome: applied|unchanged|failed|not_supported, manifest}`. Rarely needed: post create, locale save, post PATCH and duplicate pull the website's config first by themselves (at most 3 s; a failed pull never fails the write).
 
@@ -52,20 +54,24 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 
 ## Types
 
-- `GET $SITE/post-types`, `GET $SITE/post-types/{key}`: `{key,route,hasCategories,hasTags,names,inCode}`.
+- `GET $SITE/post-types`, `GET $SITE/post-types/{key}`: `{key,route,hasCategories,hasTags,names,inCode,fields}`. `fields` are the ones this type's posts have: `{key,type,localized,required,options,...}`. Types: `text`, `textarea`, `number`, `boolean`, `select` (one of `options[].value`), `url`, `media` (asset id), `media_list` (asset ids).
 - `GET $SITE/block-types`: `{key,name,fields:[{key,type,required,...}],adminOnly}`. Keys: `rich_text` (`body` markdown), `image` (`image` asset id, `caption`), `gallery` (`images`), `video_embed` (`url`), `cta` (`heading`,`text`,`buttonLabel`,`buttonUrl`), `faq` (`items:[{question,answer}]`), `product_grid` (`productIds` or `category`), `product_feature` (`productId`), `app` (`app`,`props`), `embed` (admin only).
 
 ## Posts
 
-Post: `{id,postType,metadata,categoryIds,tagIds,authorIds,order,locales:{<loc>:{title,slug,path,excerpt,metadata,blocks,seo,status,draftRev,publishAt,unpublishAt,publishedAt,render,...}}}`. `status`: `draft|scheduled|published`. Block: `{id,type,data}` (unique ids, e.g. `b1`).
+Post: `{id,postType,heroImageId,galleryIds,metadata,categoryIds,tagIds,authorIds,order,locales:{<loc>:{title,slug,path,excerpt,fields,metadata,blocks,seo,status,hasSharedChanges,draftRev,publishAt,unpublishAt,publishedAt,render,...}}}`. `status`: `draft|scheduled|published`. Block: `{id,type,data}` (unique ids, e.g. `b1`).
+
+- **Hero image** (`heroImageId`, asset id or `null`) and **gallery** (`galleryIds`, asset ids in display order, at most 200) are shared by every locale; alt text is per locale on the media file. They are independent: a gallery may hold the hero too, so change only the one you were asked to.
+- **`fields`:** send only the keys you change; `null` clears one. A field with `localized: true` has a value per locale; any other is shared by all. Every type also has `subtitle` (localized) and `featured` (shared).
+- **`hasSharedChanges`:** a shared part differs from the live site. Publishing any locale puts shared parts live in all published locales.
 
 | Call | Notes |
 | --- | --- |
 | `GET $SITE/posts?postType=&locale=&status=draft\|scheduled\|published\|review&q=&categoryId=&tagId=&authorId=&cursor=&limit=` | `{items,nextCursor}` |
 | `GET $SITE/posts/counts`, `GET $SITE/posts/{id}` | |
 | `POST $SITE/posts` `{"postType","locale","title","slug":""}` | 201, new draft |
-| `PUT $SITE/posts/{id}/locales/{loc}` `{draftRev,title,slug,excerpt,metadata,blocks,seo:{title,description,imageId,canonical,noindex},copyFrom,publishAt}` | Save a draft; left-out keys keep their value; `blocks`/`seo` replace whole. Translate = this call on another locale (`copyFrom` starts from a locale). |
-| `PATCH $SITE/posts/{id}` `{metadata,categoryIds,tagIds,authorIds,order}` | Shared parts |
+| `PUT $SITE/posts/{id}/locales/{loc}` `{draftRev,title,slug,excerpt,heroImageId,galleryIds,fields,blocks,seo:{title,description,imageId,canonical,noindex},copyFrom,publishAt}` | Save a draft; left-out keys keep their value; `blocks`/`seo` replace whole. Translate = this call on another locale (`copyFrom` starts from a locale). |
+| `PATCH $SITE/posts/{id}` `{categoryIds,tagIds,authorIds,order}` | Shared parts |
 | `POST .../locales/{loc}/submit` | Ask for review |
 | `POST .../locales/{loc}/schedule` `{"publishAt":"RFC3339","unpublishAt":null}` | Goes live later |
 | `POST .../locales/{loc}/publish` | Live now. Only when the user asked. A changed slug redirects the old address (`redirect:{from,to}`). |
