@@ -23,25 +23,32 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 | --- | --- |
 | 400 `credentials_mixed`, `site_archived`, `website_url_missing`, `unpublish_before_publish`, or `fields` | Bad request; read `fields`. |
 | 401 `site_token_invalid` / `site_token_required` | Bad or missing token. Do not retry. |
-| 403 `site_token_forbidden` | People-only route or field (`status`, `websiteUrl`). |
+| 403 `site_token_forbidden` | People-only route or field (`status`, `websiteUrl`, `leadEmail`). |
 | 403 `locales_from_code` | Locale change refused. |
 | 403 `embed_block_admin_only` | The `embed` block is admin only. |
 | 404 `site_not_found`, `not_found`, `post_not_found`, `post_locale_not_found`, `file_not_found`, `term_not_found`, `author_not_found`, `revision_not_found` | Missing, or another site. |
 | 409 `draft_conflict`, `site_data_conflict` | Someone saved since your `draftRev` / `rev`: reload and re-apply. |
-| 409 `slug_taken`, `slug_in_trash`, `media_in_use`, `folder_not_empty`, `post_type_not_in_code`, `erp_not_linked`, `post_published` (unpublish every locale before deleting) | Conflict; `data` says what. |
+| 409 `slug_taken`, `slug_in_trash`, `media_in_use`, `folder_not_empty`, `post_type_not_in_code`, `nothing_to_discard`, `discard_scheduled`, `post_published` (unpublish every locale before deleting) | Conflict; `data` says what. |
+| 410 `share_link_gone` | An expired or stopped share link: make a new one. |
 | 413 | Upload too large. |
 | 429 `site_token_attempts` | Too many wrong tokens. |
+| 502 `products_unavailable`, 503 `biz_not_configured` | The product picker cannot answer now. |
 
 ## Not allowed (403 `site_token_forbidden`, or 404 in another workspace)
 
-`/v1/me`, `/v1/workspaces`, workspace `session`, `audit`, site list/create, `POST $SITE/token` (rotate), `PATCH $SITE {"status"}` (archive), `PATCH $SITE {"websiteUrl"}` (the CMS sends the token there), `erp` link, `products...` screen (product reads are the picker only), `$SITE/trash/...` (list, restore, delete forever). Locales: only the website's code sets them (403 `locales_from_code`).
+`/v1/me`, `/v1/workspaces`, workspace `session`, `audit`, site list/create, `POST $SITE/token` (rotate), `PATCH $SITE {"status"}` (archive), `PATCH $SITE {"websiteUrl"}` (the CMS sends the token there), `PATCH $SITE {"leadEmail"}`, `product-channel`, `products...` screens (product reads are the picker only), `$SITE/trash/...` (list, restore, delete forever). Locales: only the website's code sets them (403 `locales_from_code`).
 
 ## Settings
 
-- `GET $SITE`: `{id,name,websiteUrl,defaultLocale,locales,fallback,timezone,status,revalidate,hiddenLocales,manifest,tokenChange}`. `?for=editor` pulls the website's config first.
-- `PATCH $SITE` `{"name","timezone"}` only (`status`, `websiteUrl`: 403 `site_token_forbidden`; locale fields: 403 `locales_from_code`).
+- `GET $SITE`: `{id,name,websiteUrl,leadEmail (always "" for the token),defaultLocale,locales,fallback,timezone,status,revalidate,hiddenLocales,manifest,tokenChange}`. `?for=editor` pulls the website's config first.
+- `PATCH $SITE` `{"name","timezone"}` only (`status`, `websiteUrl`, `leadEmail`: 403 `site_token_forbidden`; locale fields: 403 `locales_from_code`).
 - `GET $SITE/token`: token details, never the secret.
 - `POST $SITE/manifest/reload`: `{outcome: applied|unchanged|failed|not_supported, manifest}`. Rarely needed: post create, locale save, post PATCH and duplicate pull the website's config first by themselves (at most 3 s; a failed pull never fails the write).
+
+## Home and speed
+
+- `GET $SITE/home`: `leads` (`{days,total,customers,waiting}`, last 30 days, counts only), `posts` (drafts and scheduled), `revalidate` (`state`: `not_configured|never|ok|failing`), `brokenLinks`, `vitals`. A part that failed is `{"error":{...}}`; the answer is still 200.
+- `GET $SITE/vitals?from=YYYY-MM-DD&to=YYYY-MM-DD&device=all|mobile|desktop`: real visitors' LCP, INP, CLS. A metric with fewer than 50 samples is `insufficient` with null values: say so, never guess.
 
 ## Types
 
@@ -61,12 +68,13 @@ Post: `{id,postType,metadata,categoryIds,tagIds,authorIds,order,locales:{<loc>:{
 | `PATCH $SITE/posts/{id}` `{metadata,categoryIds,tagIds,authorIds,order}` | Shared parts |
 | `POST .../locales/{loc}/submit` | Ask for review |
 | `POST .../locales/{loc}/schedule` `{"publishAt":"RFC3339","unpublishAt":null}` | Goes live later |
-| `POST .../locales/{loc}/publish` | Live now. Only when the user asked. |
-| `POST .../locales/{loc}/unpublish` | Off the site, draft stays |
+| `POST .../locales/{loc}/publish` | Live now. Only when the user asked. A changed slug redirects the old address (`redirect:{from,to}`). |
+| `POST .../locales/{loc}/unpublish` | Off the site, draft stays; the old address redirects to the list page |
 | `POST .../locales/{loc}/discard` | Drop unpublished edits: a published locale resets to its published version (scheduled update cancelled); a never-published locale is removed (the whole post if it was the only one; token removals go to the trash). 409 when there is nothing to discard or the draft is scheduled. Ask the user first. |
 | `GET .../locales/{loc}/revisions`, `GET .../revisions/{rev}`, `POST .../revisions/{rev}/restore` | Restore makes a draft, does not publish |
 | `POST $SITE/posts/{id}/duplicate` | 201 |
-| `POST .../locales/{loc}/preview-url` | `{"url"}`, signed, 10 minutes |
+| `POST .../locales/{loc}/share-link` | `{url,expiresAt}`: opens for anyone for 3 days, this draft only. Use it for reviews. `DELETE $SITE/posts/{id}/share-links` stops every link of the post. |
+| `POST .../locales/{loc}/preview-url` | `{url,expiresAt}`: the draft on the website, 10 minutes. It shows every draft, so only for people of the site. |
 | `DELETE $SITE/posts/{id}/locales/{loc}` | Remove one locale |
 | `DELETE $SITE/posts/{id}` | 204, to the trash for 30 days; only people restore. Deleting a term, author or file it used makes the restore inexact. |
 
@@ -78,7 +86,7 @@ Post: `{id,postType,metadata,categoryIds,tagIds,authorIds,order,locales:{<loc>:{
 ## Site data (menus, redirects, page copy)
 
 - `GET $SITE/site-data` (summary), `.../site-data/config`, `.../site-data/{loc}` (merged data and schema: read it to find the menu section), `.../site-data/overrides/{loc}`, `.../site-data/{loc}/broken-links`.
-- `PATCH $SITE/site-data/overrides/{loc}` `{"data":{merge patch},"rev":N}`: objects merge, `null` removes an override, other values (arrays too) replace. Redirects: `{"data":{"redirects":[{"from":"/old","to":"/new","status":301}]}}`, the array replaces the old one (read it first); `status` 301/302/307/308.
+- `PATCH $SITE/site-data/overrides/{loc}` `{"data":{merge patch},"rev":N}`: objects merge, `null` removes an override, other values (arrays too) replace. Redirects: `{"data":{"redirects":[{"from":"/old","to":"/new","status":301}]}}`, the array replaces the old one (read it first); `status` 301/302/307/308. A phone number: `{"data":{"site":{"business":{"phone":"..."}}},"rev":N}`; the names differ per site, so read `.../site-data/{loc}` first. Changes are live, with no draft.
 
 ## Media
 
@@ -92,6 +100,6 @@ Post: `{id,postType,metadata,categoryIds,tagIds,authorIds,order,locales:{<loc>:{
 curl -sS -X POST -H "Authorization: Bearer $LPW_TOKEN" -H "X-LPW-Actor: my-agent" -F "file=@./hero.jpg" "$API$SITE/media/assets"
 ```
 
-## ERP product picker
+## Product picker
 
-`GET $SITE/erp/products?q=&category=&ids=&cursor=&limit=&sort=&locale=` and `GET $SITE/erp/categories`: for `product_grid` / `product_feature` blocks. 409 `erp_not_linked` when the site has no ERP channel.
+`GET $SITE/products/picker?q=&category=&ids=&cursor=&limit=&sort=&locale=` and `GET $SITE/products/picker/categories?locale=`: for `product_grid` / `product_feature` blocks. Only products published on this site.
