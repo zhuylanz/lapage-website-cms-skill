@@ -55,7 +55,5 @@ session, then ask, for example:
 ## Security
 
 Keep the token in your environment or a secrets manager, never in code or
-chat. If it leaks, tell LaPage first, then change it in the portal. "Rotate"
-("Đổi mã") keeps the old token working for 24 hours; "Rotate, stop the old
-one now" ("Đổi mã, ngừng mã cũ ngay") ends it at once. Either way the website
-needs the new token from LaPage.
+chat. If it leaks, tell LaPage right away: only LaPage
+replaces the token, because the website needs the new one at the same time.

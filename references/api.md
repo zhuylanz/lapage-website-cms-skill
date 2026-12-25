@@ -30,7 +30,7 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 | 403 `embed_block_admin_only` | The `embed` block is admin only. |
 | 404 `site_not_found`, `not_found`, `post_not_found`, `post_locale_not_found`, `file_not_found`, `term_not_found`, `author_not_found`, `revision_not_found` | Missing, or another site. |
 | 409 `draft_conflict`, `site_data_conflict` | Someone saved since your `draftRev` / `rev`: reload and re-apply. |
-| 409 `slug_taken`, `slug_in_trash`, `media_in_use`, `folder_not_empty`, `post_type_not_in_code`, `nothing_to_discard`, `discard_scheduled`, `post_published` (unpublish every locale before deleting) | Conflict; `data` says what. |
+| 409 `slug_taken`, `slug_in_trash`, `media_in_use`, `folder_not_empty`, `post_type_not_in_code`, `nothing_to_discard`, `discard_scheduled`, `post_published` (unpublish every locale before deleting) | Conflict; `data` says what. `slug_in_trash`: a post or language in the trash still holds the address; choose another slug, or ask the user to restore or delete that item in the portal. `media_in_use` can also come from something in the trash. |
 | 410 `share_link_gone` | An expired or stopped share link: make a new one. |
 | 413 | Upload too large. |
 | 429 `site_token_attempts` | Too many wrong tokens. |
@@ -38,7 +38,7 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 
 ## Not allowed (403 `site_token_forbidden`, or 404 in another workspace)
 
-`/v1/me`, `/v1/workspaces`, workspace `session`, `audit`, site list/create, `POST $SITE/token` (rotate), `PATCH $SITE {"status"}` (archive), `PATCH $SITE {"leadEmail"}`, `product-channel`, `products...` screens (product reads are the picker only), `$SITE/trash/...` (list, restore, delete forever). Locales: only the website's code sets them (403 `locales_from_code`).
+`/v1/me`, `/v1/workspaces`, workspace `session`, `audit`, the site list, `PATCH $SITE {"status"}` (archive), `PATCH $SITE {"leadEmail"}`, `product-channel`, `products...` screens (product reads are the picker only), `$SITE/trash/...` (list, restore, delete forever). Creating a site and replacing its token have no route: only LaPage does it. Locales: only the website's code sets them (403 `locales_from_code`).
 
 ## Settings
 
@@ -77,12 +77,12 @@ Post: `{id,postType,heroImageId,galleryIds,freeform,categoryIds,tagIds,authorIds
 | `POST .../locales/{loc}/schedule` `{"publishAt":"RFC3339","unpublishAt":null}` | Goes live later |
 | `POST .../locales/{loc}/publish` | Live now. Only when the user asked. A changed slug redirects the old address (`redirect:{from,to}`). |
 | `POST .../locales/{loc}/unpublish` | Off the site, draft stays; the old address redirects to the list page |
-| `POST .../locales/{loc}/discard` | Drop unpublished edits: a published locale resets to its published version (scheduled update cancelled); a never-published locale is removed (the whole post if it was the only one; token removals go to the trash). 409 when there is nothing to discard or the draft is scheduled. Ask the user first. |
+| `POST .../locales/{loc}/discard` | Drop unpublished edits: a published locale resets to its published version (scheduled update cancelled); a never-published locale goes to the trash for 30 days (the whole post if it was the only one). 409 when there is nothing to discard or the draft is scheduled. Ask the user first. |
 | `GET .../locales/{loc}/revisions`, `GET .../revisions/{rev}`, `POST .../revisions/{rev}/restore` | Restore makes a draft, does not publish |
 | `POST $SITE/posts/{id}/duplicate` | 201 |
 | `POST .../locales/{loc}/share-link` | `{url,expiresAt}`: opens for anyone for 3 days, this draft only. Use it for reviews. `DELETE $SITE/posts/{id}/share-links` stops every link of the post. |
 | `POST .../locales/{loc}/preview-url` | `{url,expiresAt}`: the draft on the website, 10 minutes. It shows every draft, so only for people of the site. |
-| `DELETE $SITE/posts/{id}/locales/{loc}` | Remove one locale |
+| `DELETE $SITE/posts/{id}/locales/{loc}` | To the trash for 30 days; only people restore it, as a draft. Unpublish it first; the only locale cannot be removed alone (delete the post) |
 | `DELETE $SITE/posts/{id}` | 204, to the trash for 30 days; only people restore. Deleting a term, author or file it used makes the restore inexact. |
 
 ## Terms and authors
