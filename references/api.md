@@ -23,7 +23,7 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 | --- | --- |
 | 400 `credentials_mixed`, `site_archived`, `website_url_missing`, `unpublish_before_publish`, or `fields` | Bad request; read `fields`. |
 | 401 `site_token_invalid` / `site_token_required` | Bad or missing token. Do not retry. |
-| 403 `site_token_forbidden` | People-only route or field (`status`, `leadEmail`). |
+| 403 `site_token_forbidden` | People-only route or field (`customers...`, `leadEmail`). |
 | 403 `website_url_from_code` | Nobody sets the address here: the website's code announces it. |
 | 422 `validation_failed` | The message names each wrong part, for example `fields.year`. |
 | 403 `locales_from_code` | Locale change refused. |
@@ -38,12 +38,12 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 
 ## Not allowed (403 `site_token_forbidden`, or 404 in another workspace)
 
-`/v1/me`, `/v1/workspaces`, workspace `session`, `audit`, the site list, `PATCH $SITE {"status"}` (archive), `PATCH $SITE {"leadEmail"}`, `product-channel`, `products...` screens (product reads are the picker only), `$SITE/trash/...` (list, restore, delete forever). Creating a site and replacing its token have no route: only LaPage does it. Locales: only the website's code sets them (403 `locales_from_code`).
+`/v1/me`, `/v1/workspaces`, workspace `session`, `audit`, the site list, `customers...` (the people who wrote through the website's forms), `PATCH $SITE {"leadEmail"}`, `product-channel`, `products...` screens (product reads are the picker only), `$SITE/trash/...` (list, restore, delete forever). Creating a site and replacing its token have no route: only LaPage does it. Locales: only the website's code sets them (403 `locales_from_code`).
 
 ## Settings
 
 - `GET $SITE`: `{id,name,websiteUrl,leadEmail (always "" for the token),defaultLocale,locales,fallback,timezone,status,revalidate,hiddenLocales,manifest,tokenChange}`. `?for=editor` pulls the website's config first.
-- `PATCH $SITE` `{"name","timezone"}` only (`status`, `leadEmail`: 403 `site_token_forbidden`; `websiteUrl`: 403 `website_url_from_code`; locale fields: 403 `locales_from_code`).
+- `PATCH $SITE` `{"name","timezone"}` only (`leadEmail`: 403 `site_token_forbidden`; `websiteUrl`: 403 `website_url_from_code`; locale fields: 403 `locales_from_code`).
 - `GET $SITE/token`: token details, never the secret.
 - `POST $SITE/manifest/reload`: `{outcome: applied|unchanged|failed|not_supported, manifest}`. Rarely needed: post create, locale save, post PATCH and duplicate pull the website's config first by themselves (at most 3 s; a failed pull never fails the write).
 
