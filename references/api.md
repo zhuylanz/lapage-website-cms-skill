@@ -55,7 +55,7 @@ Success `{"status":"success","data":...}`; error `{"status":"error","message":"(
 ## Types
 
 - `GET $SITE/post-types`, `GET $SITE/post-types/{key}`: `{key,route,hasCategories,hasTags,names,inCode,fields}`. `fields` are the ones this type's posts have: `{key,type,localized,required,options,...}`. Types: `text`, `textarea`, `number`, `boolean`, `select` (one of `options[].value`), `url`, `media` (asset id), `media_list` (asset ids).
-- `GET $SITE/block-types`: `{key,name,fields:[{key,type,required,...}],adminOnly}`. Keys: `rich_text` (`body` markdown), `image` (`image` asset id, `caption`), `gallery` (`images`), `video_embed` (`url`), `cta` (`heading`,`text`,`buttonLabel`,`buttonUrl`), `faq` (`items:[{question,answer}]`), `product_grid` (`productIds` or `category`), `product_feature` (`productId`), `app` (`app`,`props`), `embed` (admin only).
+- `GET $SITE/block-types`: `{key,name,fields:[{key,type,required,...}],adminOnly}`. Keys: `rich_text` (`body` markdown), `image` (`image` as `{"assetId":"<id>"}`, `caption`), `gallery` (`images`, a list of the same), `video_embed` (`url`), `cta` (`heading`,`text`,`buttonLabel`,`buttonUrl`), `faq` (`items:[{question,answer}]`), `product_grid` (`productIds` or `category`), `product_feature` (`productId`), `app` (`app`,`props`), `embed` (admin only).
 
 ## Posts
 
